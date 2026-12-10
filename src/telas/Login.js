@@ -15,8 +15,11 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import api, { mensagensDeErro } from '../api';
+import { useAuth } from '../contextos/AuthContext';
 
 export default function Login() {
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -32,7 +35,6 @@ export default function Login() {
     Animated.timing(entrada, { toValue: 1, duration: 600, useNativeDriver: true }).start();
   }, []);
 
-  // Empurra o conteúdo para cima quando o teclado abre
   useEffect(() => {
     const abrir = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
@@ -51,18 +53,25 @@ export default function Login() {
     };
   }, []);
 
-  function entrar() {
+  async function entrar() {
     if (email.trim() === '' || senha === '') {
       setErro('Preencha o e-mail e a senha.');
       return;
     }
     setErro('');
     setCarregando(true);
-    // Dia 3: aqui entra a chamada para a API
-    setTimeout(() => {
+    try {
+      const resposta = await api.post('/auth/login', {
+        email: email.trim(),
+        senha,
+      });
+      const { token, usuario } = resposta.data;
+      await login(usuario, token);
+    } catch (e) {
+      setErro(mensagensDeErro(e).join('\n'));
+    } finally {
       setCarregando(false);
-      console.log('Entrando com', email);
-    }, 1500);
+    }
   }
 
   function esqueciSenha() {
@@ -109,6 +118,7 @@ export default function Login() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoComplete="email"
+                editable={!carregando}
                 returnKeyType="next"
                 blurOnSubmit={false}
                 onSubmitEditing={() => senhaRef.current?.focus()}
@@ -132,6 +142,7 @@ export default function Login() {
                 value={senha}
                 onChangeText={setSenha}
                 secureTextEntry={!mostrarSenha}
+                editable={!carregando}
                 autoCapitalize="none"
                 returnKeyType="go"
                 onSubmitEditing={entrar}
@@ -148,6 +159,7 @@ export default function Login() {
             <Pressable
               onPress={entrar}
               disabled={carregando}
+              accessibilityRole="button"
               style={({ pressed }) => [styles.botaoSombra, pressed && { opacity: 0.85 }]}
             >
               <LinearGradient
