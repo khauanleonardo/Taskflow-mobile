@@ -1,4 +1,4 @@
-{
+﻿{
   "expo": {
     "name": "taskflow-mobile",
     "slug": "taskflow-mobile",
@@ -19,13 +19,9 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-<<<<<<< HEAD
-    }
-=======
     },
     "plugins": [
       "expo-secure-store"
     ]
->>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
   }
 }

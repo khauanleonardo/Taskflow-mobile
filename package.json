@@ -1,18 +1,13 @@
-{
+﻿{
   "name": "taskflow-mobile",
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {
     "@expo/ngrok": "^4.1.3",
-<<<<<<< HEAD
-    "expo": "~58.1.1",
-    "expo-linear-gradient": "~58.0.4",
-=======
     "axios": "^1.22.0",
     "expo": "~58.1.1",
     "expo-linear-gradient": "~58.0.4",
     "expo-secure-store": "~58.0.4",
->>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
     "expo-status-bar": "~58.0.5",
     "react": "19.3.0",
     "react-native": "0.88.1",
