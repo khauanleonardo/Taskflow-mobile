@@ -15,8 +15,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+<<<<<<< HEAD
 
 export default function Login() {
+=======
+import api, { mensagensDeErro } from '../api';
+import { useAuth } from '../contextos/AuthContext';
+
+export default function Login() {
+  const { login } = useAuth();
+>>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -32,7 +40,10 @@ export default function Login() {
     Animated.timing(entrada, { toValue: 1, duration: 600, useNativeDriver: true }).start();
   }, []);
 
+<<<<<<< HEAD
   // Empurra o conteúdo para cima quando o teclado abre
+=======
+>>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
   useEffect(() => {
     const abrir = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
@@ -51,18 +62,37 @@ export default function Login() {
     };
   }, []);
 
+<<<<<<< HEAD
   function entrar() {
+=======
+  async function entrar() {
+>>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
     if (email.trim() === '' || senha === '') {
       setErro('Preencha o e-mail e a senha.');
       return;
     }
     setErro('');
     setCarregando(true);
+<<<<<<< HEAD
     // Dia 3: aqui entra a chamada para a API
     setTimeout(() => {
       setCarregando(false);
       console.log('Entrando com', email);
     }, 1500);
+=======
+    try {
+      const resposta = await api.post('/auth/login', {
+        email: email.trim(),
+        senha,
+      });
+      const { token, usuario } = resposta.data;
+      await login(usuario, token);
+    } catch (e) {
+      setErro(mensagensDeErro(e).join('\n'));
+    } finally {
+      setCarregando(false);
+    }
+>>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
   }
 
   function esqueciSenha() {
@@ -109,6 +139,10 @@ export default function Login() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoComplete="email"
+<<<<<<< HEAD
+=======
+                editable={!carregando}
+>>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
                 returnKeyType="next"
                 blurOnSubmit={false}
                 onSubmitEditing={() => senhaRef.current?.focus()}
@@ -132,6 +166,10 @@ export default function Login() {
                 value={senha}
                 onChangeText={setSenha}
                 secureTextEntry={!mostrarSenha}
+<<<<<<< HEAD
+=======
+                editable={!carregando}
+>>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
                 autoCapitalize="none"
                 returnKeyType="go"
                 onSubmitEditing={entrar}
@@ -148,6 +186,10 @@ export default function Login() {
             <Pressable
               onPress={entrar}
               disabled={carregando}
+<<<<<<< HEAD
+=======
+              accessibilityRole="button"
+>>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
               style={({ pressed }) => [styles.botaoSombra, pressed && { opacity: 0.85 }]}
             >
               <LinearGradient
@@ -240,4 +282,8 @@ const styles = StyleSheet.create({
   textoBotao: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
   rodape: { color: '#6B6B7B', fontSize: 14, textAlign: 'center', marginTop: 16 },
   rodapeForte: { color: '#FFFFFF', fontWeight: '700' },
+<<<<<<< HEAD
 });
+=======
+});
+>>>>>>> 37787cdda471d936d44b650b16e0c93fc14a48b2
