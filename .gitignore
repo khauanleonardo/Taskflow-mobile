@@ -40,5 +40,5 @@ yarn-error.*
 /ios
 /android
 
-# variáveis de ambiente
+# variÃ¡veis de ambiente
 .env
