@@ -1,18 +1,35 @@
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 import api, { mensagensDeErro } from '../../api';
+import { useTarefasLocal } from '../../contextos/TarefasLocal';
+import { useHaptico, useTema } from '../../tema/TemaContext';
+import { PAGINA } from '../../tema/cores';
+import Botao from '../../componentes/Botao';
+import Cabecalho from '../../componentes/Cabecalho';
+import Esqueleto from '../../componentes/Esqueleto';
+import Superficie from '../../componentes/Superficie';
+import Surgir from '../../componentes/Surgir';
+
+function Linha({ rotulo, children }) {
+  const { tema } = useTema();
+  return (
+    <View style={styles.linha}>
+      <Text style={[styles.rotulo, { color: tema.textoMudo }]}>{rotulo}</Text>
+      <View style={styles.valor}>{children}</View>
+    </View>
+  );
+}
 
 export default function DetalheTarefa() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const { tema } = useTema();
+  const vibrar = useHaptico();
+  const insets = useSafeAreaInsets();
+  const { estaFeita, alternar } = useTarefasLocal();
   const [tarefa, setTarefa] = useState(null);
   const [erro, setErro] = useState('');
 
@@ -29,95 +46,109 @@ export default function DetalheTarefa() {
     carregarTarefa();
   }, [id]);
 
+  const feita = tarefa ? estaFeita(tarefa) : false;
+
+  function concluir() {
+    if (feita) vibrar.selecao();
+    else vibrar.sucesso();
+    alternar(tarefa);
+  }
+
   return (
-    <SafeAreaView style={styles.tela} edges={['bottom']}>
-      <View style={styles.conteudo}>
+    <SafeAreaView style={styles.flex} edges={['top']}>
+      <Cabecalho titulo="Tarefa" />
+      <ScrollView
+        contentContainerStyle={[styles.conteudo, { paddingBottom: insets.bottom + 32 }]}
+        showsVerticalScrollIndicator={false}
+      >
         {tarefa === null && erro === '' && (
-          <ActivityIndicator size="large" color="#A78BFA" />
+          <Superficie raio={22} style={styles.cartao}>
+            <Esqueleto largura="80%" altura={22} />
+            <Esqueleto largura="40%" altura={14} style={styles.esqueletoLinha} />
+            <Esqueleto largura="60%" altura={14} style={styles.esqueletoLinha} />
+            <Esqueleto largura="50%" altura={14} style={styles.esqueletoLinha} />
+          </Superficie>
         )}
 
-        {erro !== '' && <Text style={styles.erro}>{erro}</Text>}
-
-        {tarefa !== null && (
-          <View style={styles.card}>
-            <Text style={styles.titulo}>{tarefa.texto}</Text>
-
-            <Text style={styles.rotulo}>Prioridade</Text>
-            <Text style={[styles.valor, { color: tarefa.prioridade_cor }]}>
-              ● {tarefa.prioridade}
-            </Text>
-
-            {/* Na nossa API os campos se chamam projeto_nome e usuario_nome */}
-            <Text style={styles.rotulo}>Projeto</Text>
-            <Text style={styles.valor}>{tarefa.projeto_nome}</Text>
-
-            <Text style={styles.rotulo}>Responsável</Text>
-            <Text style={styles.valor}>{tarefa.usuario_nome}</Text>
-
-            <Text style={styles.rotulo}>Situação</Text>
-            <Text style={styles.valor}>
-              {tarefa.concluida_em ? 'Concluída' : 'Pendente'}
-            </Text>
+        {erro !== '' && (
+          <View style={[styles.alerta, { backgroundColor: tema.erroFundo, borderColor: tema.erroBorda }]}>
+            <Feather name="alert-circle" size={16} color={tema.erro} />
+            <Text style={[styles.alertaTexto, { color: tema.erro }]}>{erro}</Text>
           </View>
         )}
 
-        <Pressable
+        {tarefa !== null && (
+          <Surgir>
+            <Superficie raio={22} style={styles.cartao}>
+              <Text style={[styles.titulo, { color: tema.texto }]}>{tarefa.texto}</Text>
+
+              <Linha rotulo="Prioridade">
+                <View style={[styles.ponto, { backgroundColor: tarefa.prioridade_cor || tema.textoMudo }]} />
+                <Text style={[styles.valorTexto, { color: tarefa.prioridade_cor || tema.texto }]}>
+                  {tarefa.prioridade}
+                </Text>
+              </Linha>
+
+              {/* Na nossa API os campos se chamam projeto_nome e usuario_nome */}
+              <Linha rotulo="Projeto">
+                <Feather name="folder" size={16} color={tema.destaque} />
+                <Text style={[styles.valorTexto, { color: tema.texto }]}>{tarefa.projeto_nome}</Text>
+              </Linha>
+
+              <Linha rotulo="Responsável">
+                <Feather name="user" size={16} color={tema.destaque} />
+                <Text style={[styles.valorTexto, { color: tema.texto }]}>{tarefa.usuario_nome}</Text>
+              </Linha>
+
+              <Linha rotulo="Situação">
+                <View
+                  style={[
+                    styles.pilula,
+                    { backgroundColor: feita ? tema.okFundo : 'rgba(245,158,11,0.15)' },
+                  ]}
+                >
+                  <Text style={[styles.pilulaTexto, { color: feita ? tema.ok : tema.aviso }]}>
+                    {feita ? 'Concluída' : 'Pendente'}
+                  </Text>
+                </View>
+              </Linha>
+            </Superficie>
+
+            <Botao
+              titulo={feita ? 'Reabrir tarefa' : 'Marcar como concluída'}
+              icone={feita ? 'rotate-ccw' : 'check'}
+              onPress={concluir}
+              style={styles.botao}
+            />
+          </Surgir>
+        )}
+
+        <Botao
+          titulo="Voltar para a lista"
+          icone="arrow-left"
+          variante="fantasma"
           onPress={() => router.back()}
-          accessibilityRole="button"
-          style={styles.botaoVoltar}
-        >
-          <Text style={styles.textoVoltar}>Voltar para a lista</Text>
-        </Pressable>
-      </View>
+          style={styles.botao}
+        />
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  tela: {
-    flex: 1,
-    backgroundColor: '#07070C',
-  },
-  conteudo: {
-    flex: 1,
-    padding: 16,
-  },
-  erro: {
-    color: '#F87171',
-  },
-  card: {
-    backgroundColor: '#111118',
-    borderWidth: 1,
-    borderColor: '#24242F',
-    borderRadius: 14,
-    padding: 16,
-  },
-  titulo: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    marginBottom: 8,
-  },
-  rotulo: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#8A8A9A',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginTop: 14,
-  },
-  valor: {
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
-  botaoVoltar: {
-    alignSelf: 'center',
-    padding: 12,
-    marginTop: 16,
-  },
-  textoVoltar: {
-    color: '#A78BFA',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
+  flex: { flex: 1 },
+  conteudo: { paddingHorizontal: PAGINA, paddingTop: 8 },
+  cartao: { padding: 22 },
+  titulo: { fontSize: 22, fontWeight: '800', lineHeight: 28 },
+  linha: { marginTop: 18 },
+  rotulo: { fontSize: 12, fontWeight: '700', marginBottom: 6 },
+  valor: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  valorTexto: { fontSize: 16, fontWeight: '500' },
+  ponto: { width: 10, height: 10, borderRadius: 5 },
+  pilula: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14 },
+  pilulaTexto: { fontSize: 13, fontWeight: '700' },
+  botao: { marginTop: 16 },
+  esqueletoLinha: { marginTop: 18 },
+  alerta: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, padding: 12 },
+  alertaTexto: { flex: 1, fontSize: 14 },
 });

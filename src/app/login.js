@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Animated,
+  Easing,
   Image,
   Keyboard,
   Platform,
@@ -10,31 +10,42 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
 import api, { mensagensDeErro } from '../api';
 import { useAuth } from '../contextos/AuthContext';
+import { useHaptico, useTema } from '../tema/TemaContext';
+import Botao from '../componentes/Botao';
+import Campo from '../componentes/Campo';
+import Superficie from '../componentes/Superficie';
+import Surgir from '../componentes/Surgir';
 
 export default function Login() {
   const { login } = useAuth();
+  const { tema } = useTema();
+  const vibrar = useHaptico();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [mostrarSenha, setMostrarSenha] = useState(false);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
-  const [foco, setFoco] = useState('');
+  const [teclado, setTeclado] = useState(0);
   const senhaRef = useRef(null);
   const scrollRef = useRef(null);
-  const [teclado, setTeclado] = useState(0);
-  const entrada = useRef(new Animated.Value(0)).current;
+  const tremor = useRef(new Animated.Value(0)).current;
+  const respiro = useRef(new Animated.Value(0)).current;
 
+  // Logo respirando
   useEffect(() => {
-    Animated.timing(entrada, { toValue: 1, duration: 600, useNativeDriver: true }).start();
+    const passo = (toValue) =>
+      Animated.timing(respiro, { toValue, duration: 2200, easing: Easing.inOut(Easing.sin), useNativeDriver: true });
+    const laco = Animated.loop(Animated.sequence([passo(1), passo(0)]));
+    laco.start();
+    return () => laco.stop();
   }, []);
 
+  // Empurra o conteúdo quando o teclado abre
   useEffect(() => {
     const abrir = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
@@ -53,9 +64,16 @@ export default function Login() {
     };
   }, []);
 
+  function tremer() {
+    vibrar.erro();
+    const passo = (toValue) => Animated.timing(tremor, { toValue, duration: 50, useNativeDriver: true });
+    Animated.sequence([passo(10), passo(-10), passo(8), passo(-8), passo(0)]).start();
+  }
+
   async function entrar() {
     if (email.trim() === '' || senha === '') {
       setErro('Preencha o e-mail e a senha.');
+      tremer();
       return;
     }
     setErro('');
@@ -66,9 +84,11 @@ export default function Login() {
         senha,
       });
       const { token, usuario } = resposta.data;
+      vibrar.sucesso();
       await login(usuario, token);
     } catch (e) {
       setErro(mensagensDeErro(e).join('\n'));
+      tremer();
     } finally {
       setCarregando(false);
     }
@@ -78,178 +98,117 @@ export default function Login() {
     Alert.alert('Recuperar senha', 'Em breve você poderá redefinir sua senha por aqui.');
   }
 
-  const animacao = {
-    opacity: entrada,
-    transform: [{ translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
-  };
-
   return (
-    <View style={styles.tela}>
-      <LinearGradient
-        colors={['rgba(124,58,237,0.35)', 'rgba(124,58,237,0.08)', 'transparent']}
-        style={styles.brilho}
-        pointerEvents="none"
-      />
-      <SafeAreaView style={styles.flex}>
-        <ScrollView
-          ref={scrollRef}
-          contentContainerStyle={[styles.conteudo, { paddingBottom: teclado + 16 }]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <Animated.View style={[styles.centro, animacao]}>
-            <Image source={require('../../assets/logo.png')} style={styles.logo} />
-            <Text style={styles.nomeMarca}>TaskFlow</Text>
-
-            <Text style={styles.titulo}>
-              Bem-vindo{'\n'}
-              <Text style={styles.destaque}>de volta.</Text>
-            </Text>
-            <Text style={styles.subtitulo}>Entre para ver suas tarefas</Text>
-
-            <Text style={styles.rotulo}>E-MAIL</Text>
-            <View style={[styles.campo, foco === 'email' && styles.campoFocado]}>
-              <TextInput
-                style={styles.input}
-                placeholder="seu@email.com"
-                placeholderTextColor="#5B5B6B"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                editable={!carregando}
-                returnKeyType="next"
-                blurOnSubmit={false}
-                onSubmitEditing={() => senhaRef.current?.focus()}
-                onFocus={() => setFoco('email')}
-                onBlur={() => setFoco('')}
-              />
-            </View>
-
-            <View style={styles.linhaRotulo}>
-              <Text style={styles.rotulo}>SENHA</Text>
-              <Pressable onPress={esqueciSenha} hitSlop={10}>
-                <Text style={styles.link}>Esqueceu?</Text>
-              </Pressable>
-            </View>
-            <View style={[styles.campo, foco === 'senha' && styles.campoFocado]}>
-              <TextInput
-                ref={senhaRef}
-                style={styles.input}
-                placeholder="Sua senha"
-                placeholderTextColor="#5B5B6B"
-                value={senha}
-                onChangeText={setSenha}
-                secureTextEntry={!mostrarSenha}
-                editable={!carregando}
-                autoCapitalize="none"
-                returnKeyType="go"
-                onSubmitEditing={entrar}
-                onFocus={() => setFoco('senha')}
-                onBlur={() => setFoco('')}
-              />
-              <Pressable onPress={() => setMostrarSenha(!mostrarSenha)} hitSlop={10}>
-                <Text style={styles.link}>{mostrarSenha ? 'Ocultar' : 'Mostrar'}</Text>
-              </Pressable>
-            </View>
-
-            {erro !== '' && <Text style={styles.erro}>{erro}</Text>}
-
-            <Pressable
-              onPress={entrar}
-              disabled={carregando}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.botaoSombra, pressed && { opacity: 0.85 }]}
+    <SafeAreaView style={styles.flex}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[styles.conteudo, { paddingBottom: teclado + 16 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.centro}>
+          <Surgir style={styles.marca}>
+            <Animated.View
+              style={{
+                transform: [{ scale: respiro.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }],
+              }}
             >
-              <LinearGradient
-                colors={['#8B5CF6', '#6366F1']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.botao}
-              >
-                {carregando ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.textoBotao}>Entrar  →</Text>
-                )}
-              </LinearGradient>
-            </Pressable>
-          </Animated.View>
+              <Image source={require('../../assets/logo.png')} style={styles.logo} />
+            </Animated.View>
+            <Text style={[styles.nomeMarca, { color: tema.texto }]}>TaskFlow</Text>
+          </Surgir>
 
-          <Text style={styles.rodape}>
-            Não tem conta? <Text style={styles.rodapeForte}>Fale com o administrador</Text>
+          <Surgir atraso={100}>
+            <Text style={[styles.titulo, { color: tema.texto }]}>
+              Bem-vindo{'\n'}
+              <Text style={{ color: tema.destaque }}>de volta.</Text>
+            </Text>
+            <Text style={[styles.subtitulo, { color: tema.textoSuave }]}>Entre para ver suas tarefas</Text>
+          </Surgir>
+
+          <Surgir atraso={200}>
+            <Animated.View style={{ transform: [{ translateX: tremor }] }}>
+              <Superficie raio={24} style={styles.cartao}>
+                <Campo
+                  rotulo="E-mail"
+                  icone="mail"
+                  valor={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  editable={!carregando}
+                  invalido={erro !== ''}
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => senhaRef.current?.focus()}
+                />
+                <View style={styles.entre} />
+                <Campo
+                  ref={senhaRef}
+                  rotulo="Senha"
+                  icone="lock"
+                  senha
+                  valor={senha}
+                  onChangeText={setSenha}
+                  autoCapitalize="none"
+                  editable={!carregando}
+                  invalido={erro !== ''}
+                  returnKeyType="go"
+                  onSubmitEditing={entrar}
+                />
+
+                <Pressable onPress={esqueciSenha} hitSlop={10} style={styles.esqueci}>
+                  <Text style={[styles.link, { color: tema.destaque }]}>Esqueceu a senha?</Text>
+                </Pressable>
+
+                {erro !== '' && (
+                  <Surgir key={erro} distancia={-8} duracao={250}>
+                    <View style={[styles.alerta, { backgroundColor: tema.erroFundo, borderColor: tema.erroBorda }]}>
+                      <Feather name="alert-circle" size={16} color={tema.erro} />
+                      <Text style={[styles.alertaTexto, { color: tema.erro }]}>{erro}</Text>
+                    </View>
+                  </Surgir>
+                )}
+
+                <Botao titulo="Entrar" icone="arrow-right" carregando={carregando} onPress={entrar} />
+              </Superficie>
+            </Animated.View>
+          </Surgir>
+        </View>
+
+        <Surgir atraso={400}>
+          <Text style={[styles.rodape, { color: tema.textoMudo }]}>
+            Não tem conta? <Text style={{ color: tema.texto, fontWeight: '700' }}>Fale com o administrador</Text>
           </Text>
-        </ScrollView>
-      </SafeAreaView>
-    </View>
+        </Surgir>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  tela: { flex: 1, backgroundColor: '#07070C' },
-  brilho: { position: 'absolute', top: 0, left: 0, right: 0, height: 380 },
-  conteudo: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 16 },
-  centro: { flex: 1, justifyContent: 'center', paddingVertical: 24 },
-  logo: { width: 64, height: 64, borderRadius: 18, alignSelf: 'center' },
-  nomeMarca: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 10,
-    marginBottom: 28,
-    letterSpacing: 0.5,
-  },
-  titulo: {
-    color: '#FFFFFF',
-    fontSize: 38,
-    fontWeight: '800',
-    textAlign: 'center',
-    lineHeight: 44,
-    letterSpacing: -1,
-  },
-  destaque: { color: '#A78BFA' },
-  subtitulo: {
-    color: '#8A8A9A',
-    fontSize: 16,
-    textAlign: 'center',
-    marginTop: 10,
-    marginBottom: 36,
-  },
-  linhaRotulo: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  rotulo: { color: '#8A8A9A', fontSize: 12, fontWeight: '700', letterSpacing: 1.5, marginBottom: 8 },
-  campo: {
+  conteudo: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16 },
+  centro: { flex: 1, justifyContent: 'center', paddingVertical: 16 },
+  marca: { alignItems: 'center' },
+  logo: { width: 68, height: 68, borderRadius: 20 },
+  nomeMarca: { fontSize: 16, fontWeight: '600', marginTop: 10, marginBottom: 24, letterSpacing: 0.5 },
+  titulo: { fontSize: 38, fontWeight: '800', textAlign: 'center', lineHeight: 44, letterSpacing: -1 },
+  subtitulo: { fontSize: 16, textAlign: 'center', marginTop: 10, marginBottom: 28 },
+  cartao: { padding: 20 },
+  entre: { height: 14 },
+  esqueci: { alignSelf: 'flex-end', marginTop: 14, marginBottom: 18 },
+  link: { fontWeight: '700', fontSize: 14 },
+  alerta: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#111118',
+    gap: 8,
     borderWidth: 1,
-    borderColor: '#24242F',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    height: 54,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
   },
-  campoFocado: { borderColor: '#8B5CF6', backgroundColor: '#14111F' },
-  input: { flex: 1, color: '#FFFFFF', fontSize: 16 },
-  link: { color: '#A78BFA', fontWeight: '700', fontSize: 14, marginBottom: 8 },
-  erro: { color: '#F87171', marginTop: 12, textAlign: 'center' },
-  botaoSombra: {
-    marginTop: 28,
-    borderRadius: 14,
-    shadowColor: '#8B5CF6',
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
-  },
-  botao: { height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  textoBotao: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
-  rodape: { color: '#6B6B7B', fontSize: 14, textAlign: 'center', marginTop: 16 },
-  rodapeForte: { color: '#FFFFFF', fontWeight: '700' },
+  alertaTexto: { flex: 1, fontSize: 14 },
+  rodape: { fontSize: 14, textAlign: 'center', marginTop: 8 },
 });

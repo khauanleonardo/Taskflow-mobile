@@ -1,75 +1,65 @@
-import { Link, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../contextos/AuthContext';
+import { TarefasLocalProvider } from '../contextos/TarefasLocal';
+import { TemaProvider, useTema } from '../tema/TemaContext';
+import Fundo from '../componentes/Fundo';
 
-// Define as telas que existem, conforme o login
-function Rotas() {
+// Define as telas que existem, conforme o login. O fundo animado fica atrás de todas.
+function Raiz() {
+  const { tema, pronto } = useTema();
   const { logado, carregando } = useAuth();
 
-  if (carregando) {
+  if (!pronto || carregando) {
     return (
-      <View style={styles.carregando}>
-        <ActivityIndicator size="large" color="#A78BFA" />
+      <View style={[styles.carregando, { backgroundColor: tema.fundo }]}>
+        <ActivityIndicator size="large" color={tema.destaque} />
       </View>
     );
   }
 
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: '#07070C' },
-        headerTintColor: '#A78BFA',
-        headerTitleStyle: { fontWeight: 'bold', color: '#FFFFFF' },
-        headerShadowVisible: false,
-        contentStyle: { backgroundColor: '#07070C' },
-      }}
-    >
-      <Stack.Protected guard={logado}>
-        <Stack.Screen
-          name="index"
-          options={{
-            title: 'Minhas tarefas',
-            headerRight: () => (
-              <Link href="/perfil" style={styles.linkPerfil}>
-                Perfil
-              </Link>
-            ),
-          }}
-        />
-        <Stack.Screen name="tarefa/[id]" options={{ title: 'Tarefa' }} />
-        <Stack.Screen name="perfil" options={{ title: 'Perfil' }} />
-      </Stack.Protected>
+    <View style={[styles.raiz, { backgroundColor: tema.fundo }]}>
+      <Fundo />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'slide_from_right',
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
+      >
+        <Stack.Protected guard={logado}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="tarefa/[id]" />
+          <Stack.Screen name="perfil" />
+        </Stack.Protected>
 
-      <Stack.Protected guard={!logado}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
-      </Stack.Protected>
-    </Stack>
+        <Stack.Protected guard={!logado}>
+          <Stack.Screen name="login" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+      </Stack>
+      <StatusBar style={tema.modoEscuro ? 'light' : 'dark'} />
+    </View>
   );
 }
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <Rotas />
-        <StatusBar style="light" />
-      </AuthProvider>
+      <TemaProvider>
+        <AuthProvider>
+          <TarefasLocalProvider>
+            <Raiz />
+          </TarefasLocalProvider>
+        </AuthProvider>
+      </TemaProvider>
     </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  carregando: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#07070C',
-  },
-  linkPerfil: {
-    color: '#A78BFA',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
+  raiz: { flex: 1 },
+  carregando: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });
