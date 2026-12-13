@@ -6,8 +6,20 @@ import Superficie from './Superficie';
 import Surgir from './Surgir';
 import { useTema } from '../tema/TemaContext';
 
-export default function CartaoTarefa({ tarefa, feita, indice, onAbrir, onAlternar }) {
+// A API manda "alta", "media", "baixa": aqui vira "Alta", "Média", "Baixa"
+const NOMES_PRIORIDADE = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
+
+export function nomePrioridade(prioridade) {
+  if (!prioridade) return '';
+  return NOMES_PRIORIDADE[prioridade] || prioridade;
+}
+
+// Um cartão da lista (Dia 5): faixa na cor da prioridade, projeto · responsável,
+// a prioridade com a bolinha e o selo "Concluída".
+export default function CartaoTarefa({ tarefa, feita, indice = 0, onPress, onAbrir, onAlternar }) {
   const { tema } = useTema();
+  const concluida = feita ?? !!tarefa.concluida_em;
+  const cor = tarefa.prioridade_cor || tema.textoMudo;
   const pulo = useRef(new Animated.Value(1)).current;
   const primeira = useRef(true);
 
@@ -21,56 +33,78 @@ export default function CartaoTarefa({ tarefa, feita, indice, onAbrir, onAlterna
       Animated.timing(pulo, { toValue: 1.25, duration: 110, useNativeDriver: true }),
       Animated.spring(pulo, { toValue: 1, friction: 4, useNativeDriver: true }),
     ]).start();
-  }, [feita]);
+  }, [concluida]);
 
-  const subtitulo = [tarefa.prioridade, tarefa.projeto_nome].filter(Boolean).join(' · ');
+  // Na nossa API os campos se chamam projeto_nome e usuario_nome
+  const detalhe = [tarefa.projeto_nome, tarefa.usuario_nome].filter(Boolean).join(' · ');
 
   return (
     <Surgir atraso={Math.min(indice, 8) * 70} distancia={24} style={styles.espaco}>
-      <Pressionavel onPress={onAbrir} haptico={false} escala={0.98} accessibilityRole="button">
-        <Superficie tom={feita ? 'ok' : undefined} raio={18} style={styles.cartao}>
-          <Pressable
-            onPress={onAlternar}
-            hitSlop={10}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: feita }}
-          >
-            <Animated.View
-              style={[
-                styles.marca,
-                {
-                  borderColor: feita ? tema.ok : tema.textoMudo,
-                  backgroundColor: feita ? tema.ok : 'transparent',
-                  transform: [{ scale: pulo }],
-                },
-              ]}
-            >
-              {feita && <Feather name="check" size={16} color="#FFFFFF" />}
-            </Animated.View>
-          </Pressable>
+      <Pressionavel
+        onPress={onPress || onAbrir}
+        haptico={false}
+        escala={0.98}
+        accessibilityRole="button"
+        accessibilityLabel={`${tarefa.texto}, prioridade ${nomePrioridade(tarefa.prioridade)}${concluida ? ', concluída' : ''}`}
+      >
+        <Superficie tom={concluida ? 'ok' : undefined} raio={18} style={styles.cartao}>
+          {/* A faixa: uma View fina pintada com a cor da prioridade */}
+          <View style={[styles.faixa, { backgroundColor: cor }]} />
 
-          <View style={styles.textos}>
-            <Text
-              numberOfLines={2}
-              style={[
-                styles.titulo,
-                { color: feita ? tema.textoMudo : tema.texto },
-                feita && styles.riscado,
-              ]}
-            >
-              {tarefa.texto}
-            </Text>
-            {subtitulo !== '' && (
-              <View style={styles.sub}>
-                <View style={[styles.ponto, { backgroundColor: tarefa.prioridade_cor || tema.textoMudo }]} />
-                <Text numberOfLines={1} style={[styles.subTexto, { color: tema.textoSuave }]}>
-                  {subtitulo}
-                </Text>
-              </View>
+          <View style={styles.linha}>
+            {onAlternar && (
+              <Pressable
+                onPress={onAlternar}
+                hitSlop={10}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: concluida }}
+                accessibilityLabel="Marcar como concluída"
+              >
+                <Animated.View
+                  style={[
+                    styles.marca,
+                    {
+                      borderColor: concluida ? tema.ok : tema.textoMudo,
+                      backgroundColor: concluida ? tema.ok : 'transparent',
+                      transform: [{ scale: pulo }],
+                    },
+                  ]}
+                >
+                  {concluida && <Feather name="check" size={16} color="#FFFFFF" />}
+                </Animated.View>
+              </Pressable>
             )}
-          </View>
 
-          <Feather name="chevron-right" size={20} color={tema.textoMudo} />
+            <View style={styles.conteudo}>
+              <Text
+                numberOfLines={2}
+                style={[
+                  styles.texto,
+                  { color: concluida ? tema.textoMudo : tema.texto },
+                  concluida && styles.textoConcluido,
+                ]}
+              >
+                {tarefa.texto}
+              </Text>
+
+              {detalhe !== '' && (
+                <Text numberOfLines={1} style={[styles.detalhe, { color: tema.textoSuave }]}>
+                  {detalhe}
+                </Text>
+              )}
+
+              <View style={styles.rodape}>
+                <Text style={[styles.prioridade, { color: cor }]}>● {nomePrioridade(tarefa.prioridade)}</Text>
+                {concluida && (
+                  <Text style={[styles.selo, { color: tema.ok, backgroundColor: tema.okFundo, borderColor: tema.okBorda }]}>
+                    Concluída
+                  </Text>
+                )}
+              </View>
+            </View>
+
+            <Feather name="chevron-right" size={20} color={tema.textoMudo} />
+          </View>
         </Superficie>
       </Pressionavel>
     </Surgir>
@@ -79,7 +113,9 @@ export default function CartaoTarefa({ tarefa, feita, indice, onAbrir, onAlterna
 
 const styles = StyleSheet.create({
   espaco: { marginBottom: 12 },
-  cartao: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  cartao: { overflow: 'hidden' },
+  faixa: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 6 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, paddingLeft: 20, paddingRight: 14 },
   marca: {
     width: 26,
     height: 26,
@@ -88,10 +124,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  textos: { flex: 1 },
-  titulo: { fontSize: 16, fontWeight: '600' },
-  riscado: { textDecorationLine: 'line-through' },
-  sub: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
-  ponto: { width: 8, height: 8, borderRadius: 4 },
-  subTexto: { flexShrink: 1, fontSize: 13 },
+  conteudo: { flex: 1, gap: 6 },
+  texto: { fontSize: 16, fontWeight: '700' },
+  textoConcluido: { textDecorationLine: 'line-through' },
+  detalhe: { fontSize: 13 },
+  rodape: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  prioridade: { fontSize: 13, fontWeight: '700' },
+  selo: {
+    fontSize: 12,
+    fontWeight: '700',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
 });

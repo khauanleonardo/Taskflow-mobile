@@ -62,6 +62,7 @@ export default function Tarefas() {
   const [menu, setMenu] = useState(false);
   const progresso = useRef(new Animated.Value(0)).current;
 
+  // Busca as tarefas: ao abrir, ao puxar e no "Tentar de novo" (Dia 5)
   const carregar = useCallback(async () => {
     try {
       setErro('');
@@ -69,6 +70,8 @@ export default function Tarefas() {
       setTarefas(Array.isArray(resposta.data) ? resposta.data : []);
     } catch (e) {
       setErro(mensagensDeErro(e).join('\n'));
+    } finally {
+      setAtualizando(false);
     }
   }, []);
 
@@ -76,11 +79,18 @@ export default function Tarefas() {
     carregar();
   }, [carregar]);
 
+  // Puxar a lista para baixo
   async function atualizar() {
     setAtualizando(true);
     await carregar();
-    setAtualizando(false);
     vibrar.selecao();
+  }
+
+  // Botão da tela de erro: volta para o "carregando" e busca de novo
+  function tentarDeNovo() {
+    setErro('');
+    setTarefas(null);
+    carregar();
   }
 
   const lista = tarefas ?? [];
@@ -146,6 +156,11 @@ export default function Tarefas() {
         <Text style={[styles.nome, { color: tema.texto }]} numberOfLines={1}>
           {primeiroNome}
         </Text>
+        {tarefas !== null && erro === '' && (
+          <Text style={[styles.resumo, { color: tema.textoSuave }]}>
+            Você tem {total} tarefa(s), {pendentes} pendente(s).
+          </Text>
+        )}
       </Surgir>
 
       <Surgir atraso={100} style={styles.bloco}>
@@ -209,13 +224,13 @@ export default function Tarefas() {
   );
 
   let vazio;
-  if (erro !== '' && tarefas === null) {
+  if (erro !== '') {
     vazio = (
       <Surgir style={styles.estado}>
         <Feather name="wifi-off" size={36} color={tema.erro} />
         <Text style={[styles.estadoTitulo, { color: tema.texto }]}>Não deu para carregar</Text>
         <Text style={[styles.estadoTexto, { color: tema.textoSuave }]}>{erro}</Text>
-        <Botao titulo="Tentar de novo" icone="refresh-cw" onPress={carregar} style={styles.estadoBotao} />
+        <Botao titulo="Tentar de novo" icone="refresh-cw" onPress={tentarDeNovo} style={styles.estadoBotao} />
       </Surgir>
     );
   } else if (tarefas === null) {
@@ -240,7 +255,7 @@ export default function Tarefas() {
           {filtrando ? 'Nada por aqui' : 'Nenhuma tarefa ainda'}
         </Text>
         <Text style={[styles.estadoTexto, { color: tema.textoSuave }]}>
-          {filtrando ? 'Tente outro filtro ou outra busca.' : 'Quando você criar tarefas, elas aparecem aqui.'}
+          {filtrando ? 'Tente outro filtro ou outra busca.' : 'Nenhuma tarefa por aqui. Puxe para baixo para atualizar.'}
         </Text>
       </Surgir>
     );
@@ -249,7 +264,7 @@ export default function Tarefas() {
   return (
     <SafeAreaView style={styles.flex} edges={['top']}>
       <FlatList
-        data={visiveis}
+        data={erro !== '' ? [] : visiveis}
         keyExtractor={(t) => String(t.id)}
         renderItem={({ item, index }) => (
           <CartaoTarefa
@@ -297,6 +312,7 @@ const styles = StyleSheet.create({
   topo: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   saudacao: { fontSize: 16 },
   nome: { fontSize: 36, fontWeight: '800', letterSpacing: -1 },
+  resumo: { fontSize: 14, marginTop: 4 },
   bloco: { marginTop: 20 },
   blocoAbas: { marginTop: 14, marginBottom: 18 },
   progresso: { padding: 22 },

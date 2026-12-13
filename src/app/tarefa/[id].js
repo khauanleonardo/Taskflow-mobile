@@ -12,6 +12,7 @@ import Cabecalho from '../../componentes/Cabecalho';
 import Esqueleto from '../../componentes/Esqueleto';
 import Superficie from '../../componentes/Superficie';
 import Surgir from '../../componentes/Surgir';
+import { nomePrioridade } from '../../componentes/CartaoTarefa';
 
 function Linha({ rotulo, children }) {
   const { tema } = useTema();
@@ -80,12 +81,14 @@ export default function DetalheTarefa() {
         {tarefa !== null && (
           <Surgir>
             <Superficie raio={22} style={styles.cartao}>
+              {/* Desafio do Dia 5: a mesma faixa colorida do cartão, no topo */}
+              <View style={[styles.faixa, { backgroundColor: tarefa.prioridade_cor || tema.textoMudo }]} />
               <Text style={[styles.titulo, { color: tema.texto }]}>{tarefa.texto}</Text>
 
               <Linha rotulo="Prioridade">
                 <View style={[styles.ponto, { backgroundColor: tarefa.prioridade_cor || tema.textoMudo }]} />
                 <Text style={[styles.valorTexto, { color: tarefa.prioridade_cor || tema.texto }]}>
-                  {tarefa.prioridade}
+                  {nomePrioridade(tarefa.prioridade)}
                 </Text>
               </Linha>
 
@@ -138,7 +141,8 @@ export default function DetalheTarefa() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   conteudo: { paddingHorizontal: PAGINA, paddingTop: 8 },
-  cartao: { padding: 22 },
+  cartao: { padding: 22, paddingTop: 28, overflow: 'hidden' },
+  faixa: { position: 'absolute', top: 0, left: 0, right: 0, height: 6 },
   titulo: { fontSize: 22, fontWeight: '800', lineHeight: 28 },
   linha: { marginTop: 18 },
   rotulo: { fontSize: 12, fontWeight: '700', marginBottom: 6 },
