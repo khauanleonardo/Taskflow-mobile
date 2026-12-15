@@ -6,8 +6,8 @@ import Superficie from './Superficie';
 import Surgir from './Surgir';
 import { useTema } from '../tema/TemaContext';
 
-// A API manda "alta", "media", "baixa": aqui vira "Alta", "Média", "Baixa"
-const NOMES_PRIORIDADE = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
+// A API manda "alta", "media", "baixa", "urgente": aqui vira "Alta", "Média"...
+const NOMES_PRIORIDADE = { alta: 'Alta', media: 'Média', baixa: 'Baixa', urgente: 'Urgente' };
 
 export function nomePrioridade(prioridade) {
   if (!prioridade) return '';

@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import api, { mensagensDeErro } from '../../api';
-import { useTarefasLocal } from '../../contextos/TarefasLocal';
 import { useHaptico, useTema } from '../../tema/TemaContext';
 import { PAGINA } from '../../tema/cores';
 import Botao from '../../componentes/Botao';
@@ -13,6 +12,8 @@ import Esqueleto from '../../componentes/Esqueleto';
 import Superficie from '../../componentes/Superficie';
 import Surgir from '../../componentes/Surgir';
 import { nomePrioridade } from '../../componentes/CartaoTarefa';
+
+const SITUACAO = { afazer: 'A fazer', andamento: 'Em andamento', concluido: 'Concluída' };
 
 function Linha({ rotulo, children }) {
   const { tema } = useTema();
@@ -30,29 +31,64 @@ export default function DetalheTarefa() {
   const { tema } = useTema();
   const vibrar = useHaptico();
   const insets = useSafeAreaInsets();
-  const { estaFeita, alternar } = useTarefasLocal();
   const [tarefa, setTarefa] = useState(null);
   const [erro, setErro] = useState('');
+  const [mudando, setMudando] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
 
-  // Busca a tarefa pelo id que veio no endereço
-  useEffect(() => {
-    async function carregarTarefa() {
-      try {
-        const resposta = await api.get(`/tarefas/${id}`);
-        setTarefa(resposta.data);
-      } catch (e) {
-        setErro(mensagensDeErro(e).join('\n'));
+  // Busca a tarefa sempre que a tela ganha o foco
+  // (ao abrir e ao voltar do formulário de edição)
+  useFocusEffect(
+    useCallback(() => {
+      async function carregarTarefa() {
+        try {
+          const resposta = await api.get(`/tarefas/${id}`);
+          setTarefa(resposta.data);
+          setErro('');
+        } catch (e) {
+          setErro(mensagensDeErro(e).join('\n'));
+        }
       }
+      carregarTarefa();
+    }, [id])
+  );
+
+  const feita = tarefa ? tarefa.coluna === 'concluido' : false;
+
+  // Concluir ou reabrir agora salva na API (antes era só no celular)
+  async function alternarConclusao() {
+    setMudando(true);
+    try {
+      const resposta = await api.put(`/tarefas/${id}`, { coluna: feita ? 'afazer' : 'concluido' });
+      setTarefa(resposta.data);
+      if (feita) vibrar.selecao();
+      else vibrar.sucesso();
+    } catch (e) {
+      vibrar.erro();
+      setErro(mensagensDeErro(e).join('\n'));
+    } finally {
+      setMudando(false);
     }
-    carregarTarefa();
-  }, [id]);
+  }
 
-  const feita = tarefa ? estaFeita(tarefa) : false;
+  // Pergunta antes de excluir
+  function confirmarExclusao() {
+    Alert.alert('Excluir tarefa', 'Deseja mesmo excluir esta tarefa?', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', style: 'destructive', onPress: excluir },
+    ]);
+  }
 
-  function concluir() {
-    if (feita) vibrar.selecao();
-    else vibrar.sucesso();
-    alternar(tarefa);
+  async function excluir() {
+    setExcluindo(true);
+    try {
+      await api.delete(`/tarefas/${id}`);
+      vibrar.sucesso();
+      router.back();
+    } catch (e) {
+      setErro(mensagensDeErro(e).join('\n'));
+      setExcluindo(false);
+    }
   }
 
   return (
@@ -81,7 +117,7 @@ export default function DetalheTarefa() {
         {tarefa !== null && (
           <Surgir>
             <Superficie raio={22} style={styles.cartao}>
-              {/* Desafio do Dia 5: a mesma faixa colorida do cartão, no topo */}
+              {/* A mesma faixa colorida do cartão, no topo */}
               <View style={[styles.faixa, { backgroundColor: tarefa.prioridade_cor || tema.textoMudo }]} />
               <Text style={[styles.titulo, { color: tema.texto }]}>{tarefa.texto}</Text>
 
@@ -111,7 +147,7 @@ export default function DetalheTarefa() {
                   ]}
                 >
                   <Text style={[styles.pilulaTexto, { color: feita ? tema.ok : tema.aviso }]}>
-                    {feita ? 'Concluída' : 'Pendente'}
+                    {SITUACAO[tarefa.coluna] || tarefa.coluna}
                   </Text>
                 </View>
               </Linha>
@@ -120,19 +156,31 @@ export default function DetalheTarefa() {
             <Botao
               titulo={feita ? 'Reabrir tarefa' : 'Marcar como concluída'}
               icone={feita ? 'rotate-ccw' : 'check'}
-              onPress={concluir}
+              onPress={alternarConclusao}
+              carregando={mudando}
               style={styles.botao}
             />
+
+            {/* Editar abre o formulário com ?id (modo editar); Excluir pergunta antes */}
+            <View style={styles.acoes}>
+              <Botao
+                titulo="Editar"
+                icone="edit-2"
+                variante="fantasma"
+                onPress={() => router.push(`/formulario?id=${id}`)}
+                style={styles.botaoAcao}
+              />
+              <Botao
+                titulo="Excluir"
+                icone="trash-2"
+                variante="perigo"
+                onPress={confirmarExclusao}
+                carregando={excluindo}
+                style={styles.botaoAcao}
+              />
+            </View>
           </Surgir>
         )}
-
-        <Botao
-          titulo="Voltar para a lista"
-          icone="arrow-left"
-          variante="fantasma"
-          onPress={() => router.back()}
-          style={styles.botao}
-        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -152,7 +200,9 @@ const styles = StyleSheet.create({
   pilula: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14 },
   pilulaTexto: { fontSize: 13, fontWeight: '700' },
   botao: { marginTop: 16 },
+  acoes: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  botaoAcao: { flex: 1 },
   esqueletoLinha: { marginTop: 18 },
-  alerta: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, padding: 12 },
+  alerta: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 12 },
   alertaTexto: { flex: 1, fontSize: 14 },
 });

@@ -14,12 +14,12 @@ import {
   UIManager,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import api, { mensagensDeErro } from '../api';
 import { useAuth } from '../contextos/AuthContext';
-import { useTarefasLocal } from '../contextos/TarefasLocal';
 import { useHaptico, useTema } from '../tema/TemaContext';
 import usePerfil from '../tema/usePerfil';
 import { PAGINA } from '../tema/cores';
@@ -52,7 +52,6 @@ export default function Tarefas() {
   const vibrar = useHaptico();
   const insets = useSafeAreaInsets();
   const { primeiroNome } = usePerfil();
-  const { estaFeita, alternar } = useTarefasLocal();
 
   const [tarefas, setTarefas] = useState(null);
   const [erro, setErro] = useState('');
@@ -75,9 +74,13 @@ export default function Tarefas() {
     }
   }, []);
 
-  useEffect(() => {
-    carregar();
-  }, [carregar]);
+  // Busca ao abrir a tela e sempre que ela volta a ter o foco
+  // (por exemplo, ao voltar do formulário ou do detalhe) (Dia 6)
+  useFocusEffect(
+    useCallback(() => {
+      carregar();
+    }, [carregar])
+  );
 
   // Puxar a lista para baixo
   async function atualizar() {
@@ -93,6 +96,8 @@ export default function Tarefas() {
     carregar();
   }
 
+  // A situação agora vem da API: concluída é a coluna "concluido"
+  const estaFeita = (t) => t.coluna === 'concluido';
   const lista = tarefas ?? [];
   const total = lista.length;
   const concluidas = lista.filter(estaFeita).length;
@@ -116,17 +121,34 @@ export default function Tarefas() {
       if (filtro === 'concluidas' && !feita) return false;
       return termo === '' || String(t.texto).toLowerCase().includes(termo);
     });
-  }, [tarefas, estaFeita, filtro, busca]);
+  }, [tarefas, filtro, busca]);
 
   function animarLista() {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
   }
 
-  function alternarTarefa(tarefa) {
-    if (estaFeita(tarefa)) vibrar.selecao();
+  // Marcar/desmarcar salva na API. O cartão muda na hora e volta se der erro
+  async function alternarTarefa(tarefa) {
+    const feita = estaFeita(tarefa);
+    const novaColuna = feita ? 'afazer' : 'concluido';
+    if (feita) vibrar.selecao();
     else vibrar.sucesso();
     animarLista();
-    alternar(tarefa);
+    setTarefas((atual) =>
+      atual.map((t) =>
+        t.id === tarefa.id
+          ? { ...t, coluna: novaColuna, concluida_em: feita ? null : new Date().toISOString() }
+          : t
+      )
+    );
+    try {
+      const resposta = await api.put(`/tarefas/${tarefa.id}`, { coluna: novaColuna });
+      setTarefas((atual) => atual.map((t) => (t.id === tarefa.id ? resposta.data : t)));
+    } catch (e) {
+      vibrar.erro();
+      setTarefas((atual) => atual.map((t) => (t.id === tarefa.id ? tarefa : t)));
+      Alert.alert('Não deu para salvar', mensagensDeErro(e).join('\n'));
+    }
   }
 
   function trocarFiltro(novo) {
@@ -255,7 +277,7 @@ export default function Tarefas() {
           {filtrando ? 'Nada por aqui' : 'Nenhuma tarefa ainda'}
         </Text>
         <Text style={[styles.estadoTexto, { color: tema.textoSuave }]}>
-          {filtrando ? 'Tente outro filtro ou outra busca.' : 'Nenhuma tarefa por aqui. Puxe para baixo para atualizar.'}
+          {filtrando ? 'Tente outro filtro ou outra busca.' : 'Toque no + para criar a primeira, ou puxe para atualizar.'}
         </Text>
       </Surgir>
     );
@@ -277,7 +299,7 @@ export default function Tarefas() {
         )}
         ListHeaderComponent={cabecalho}
         ListEmptyComponent={vazio}
-        contentContainerStyle={{ paddingHorizontal: PAGINA, paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ paddingHorizontal: PAGINA, paddingBottom: insets.bottom + 110 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -290,6 +312,23 @@ export default function Tarefas() {
           />
         }
       />
+
+      {/* Desafio 3: botão flutuante redondo para criar tarefa */}
+      <Pressionavel
+        onPress={() => router.push('/formulario')}
+        accessibilityRole="button"
+        accessibilityLabel="Nova tarefa"
+        style={[styles.botaoFlutuante, { bottom: insets.bottom + 24, shadowColor: tema.a1 }]}
+      >
+        <LinearGradient
+          colors={[tema.a1, tema.a2]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.botaoFlutuanteFundo}
+        >
+          <Feather name="plus" size={28} color="#FFFFFF" />
+        </LinearGradient>
+      </Pressionavel>
 
       <MenuPerfil
         visivel={menu}
@@ -353,4 +392,16 @@ const styles = StyleSheet.create({
   estadoTitulo: { fontSize: 18, fontWeight: '700', marginTop: 8 },
   estadoTexto: { fontSize: 14, textAlign: 'center' },
   estadoBotao: { alignSelf: 'stretch', marginTop: 16 },
+  botaoFlutuante: {
+    position: 'absolute',
+    right: 24,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    shadowOpacity: 0.5,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  botaoFlutuanteFundo: { flex: 1, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
 });

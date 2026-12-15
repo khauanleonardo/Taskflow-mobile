@@ -3,7 +3,6 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../contextos/AuthContext';
-import { TarefasLocalProvider } from '../contextos/TarefasLocal';
 import { TemaProvider, useTema } from '../tema/TemaContext';
 import Fundo from '../componentes/Fundo';
 
@@ -34,6 +33,7 @@ function Raiz() {
           <Stack.Screen name="index" />
           <Stack.Screen name="tarefa/[id]" />
           <Stack.Screen name="perfil" />
+          <Stack.Screen name="formulario" options={{ animation: 'slide_from_bottom' }} />
         </Stack.Protected>
 
         <Stack.Protected guard={!logado}>
@@ -50,9 +50,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <TemaProvider>
         <AuthProvider>
-          <TarefasLocalProvider>
-            <Raiz />
-          </TarefasLocalProvider>
+          <Raiz />
         </AuthProvider>
       </TemaProvider>
     </SafeAreaProvider>
