@@ -403,5 +403,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
   },
-  botaoFlutuanteFundo: { flex: 1, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  botaoFlutuanteFundo: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
 });
